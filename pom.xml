@@ -8,6 +8,7 @@
     <module>common</module>
     <module>beneficiaire-service</module>
     <module>virement-service</module>
+    <module>chat-bot-service</module>
   </modules>
   <dependencyManagement><dependencies>
     <!-- Eureka brings an older Guava; Axon Server's gRPC client needs the newer API. -->
