@@ -1,0 +1,154 @@
+name: examen-banque
+
+x-java: &java
+  image: examen-banque-java:local
+  mem_limit: 384m
+  restart: on-failure
+
+x-env: &env
+    CONFIG_URL: http://config-service:8888
+    EUREKA_URL: http://discovery-service:8761/eureka/
+    EUREKA_CLIENT_REGISTRY_FETCH_INTERVAL_SECONDS: "5"
+    EUREKA_INSTANCE_LEASE_RENEWAL_INTERVAL_IN_SECONDS: "5"
+
+services:
+  axonserver:
+    image: axoniq/axonserver:2024.2.4
+    hostname: axonserver
+    mem_limit: 512m
+    environment:
+      AXONIQ_AXONSERVER_STANDALONE: "true"
+      AXONIQ_AXONSERVER_NAME: axonserver
+      AXONIQ_AXONSERVER_HOSTNAME: axonserver
+      AXONIQ_AXONSERVER_INTERNALHOSTNAME: axonserver
+      JAVA_TOOL_OPTIONS: -XX:ActiveProcessorCount=2 -Xmx320m
+    ports: ["127.0.0.1:18024:8024"]
+    volumes:
+      - axon-data:/axonserver/data
+      - axon-events:/axonserver/events
+      - axon-log:/axonserver/log
+
+  discovery-service:
+    <<: *java
+    build: .
+    ports: ["127.0.0.1:18761:8761"]
+    environment:
+      EUREKA_SERVER_USE_READ_ONLY_RESPONSE_CACHE: "false"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8761/eureka/apps"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+    volumes:
+      - type: bind
+        source: ./discovery-service/target/discovery-service-1.0.0-SNAPSHOT.jar
+        target: /app/service.jar
+        read_only: true
+        bind:
+          create_host_path: false
+
+  config-service:
+    <<: *java
+    ports: ["127.0.0.1:18888:8888"]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8888/application/default"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+    volumes:
+      - type: bind
+        source: ./config-service/target/config-service-1.0.0-SNAPSHOT.jar
+        target: /app/service.jar
+        read_only: true
+        bind:
+          create_host_path: false
+
+  beneficiaire-service:
+    <<: *java
+    environment:
+      <<: *env
+      AXON_SERVER: axonserver:8124
+      DATA_DIR: /data
+    depends_on:
+      discovery-service: {condition: service_healthy}
+      config-service: {condition: service_healthy}
+      axonserver: {condition: service_started}
+    volumes:
+      - type: bind
+        source: ./beneficiaire-service/target/beneficiaire-service-1.0.0-SNAPSHOT.jar
+        target: /app/service.jar
+        read_only: true
+        bind:
+          create_host_path: false
+      - beneficiaire-service-data:/data
+
+  virement-service:
+    <<: *java
+    environment:
+      <<: *env
+      AXON_SERVER: axonserver:8124
+      DATA_DIR: /data
+    depends_on:
+      discovery-service: {condition: service_healthy}
+      config-service: {condition: service_healthy}
+      axonserver: {condition: service_started}
+    volumes:
+      - type: bind
+        source: ./virement-service/target/virement-service-1.0.0-SNAPSHOT.jar
+        target: /app/service.jar
+        read_only: true
+        bind:
+          create_host_path: false
+      - virement-service-data:/data
+
+  chat-bot-service:
+    <<: *java
+    environment:
+      <<: *env
+      BENEFICIAIRE_MCP: http://beneficiaire-service:8081/mcp
+      VIREMENT_MCP: http://virement-service:8082/mcp
+      CHAT_API_KEY: ${CHAT_API_KEY:-${OPENAI_API_KEY:-}}
+      TELEGRAM_ENABLED: ${TELEGRAM_ENABLED:-false}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_ALLOWED_CHAT_IDS: ${TELEGRAM_ALLOWED_CHAT_IDS:-}
+      CHAT_API_URL: ${CHAT_API_URL:-https://api.openai.com/v1/chat/completions}
+      CHAT_MODEL: ${CHAT_MODEL:-gpt-4.1-mini}
+    depends_on:
+      discovery-service: {condition: service_healthy}
+      config-service: {condition: service_healthy}
+      beneficiaire-service: {condition: service_started}
+      virement-service: {condition: service_started}
+    volumes:
+      - type: bind
+        source: ./chat-bot-service/target/chat-bot-service-1.0.0-SNAPSHOT.jar
+        target: /app/service.jar
+        read_only: true
+        bind:
+          create_host_path: false
+
+  gateway-service:
+    <<: *java
+    ports: ["127.0.0.1:18080:8080"]
+    environment: *env
+    depends_on:
+      discovery-service: {condition: service_healthy}
+      config-service: {condition: service_healthy}
+    volumes:
+      - type: bind
+        source: ./gateway-service/target/gateway-service-1.0.0-SNAPSHOT.jar
+        target: /app/service.jar
+        read_only: true
+        bind:
+          create_host_path: false
+
+  frontend:
+    build: ./frontend
+    ports: ["127.0.0.1:13000:80"]
+    depends_on: [gateway-service]
+
+volumes:
+  axon-data:
+  axon-events:
+  axon-log:
+  beneficiaire-service-data:
+  virement-service-data:
