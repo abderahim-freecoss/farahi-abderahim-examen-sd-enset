@@ -11,6 +11,7 @@
     <module>chat-bot-service</module>
     <module>discovery-service</module>
     <module>config-service</module>
+    <module>gateway-service</module>
   </modules>
   <dependencyManagement><dependencies>
     <!-- Eureka brings an older Guava; Axon Server's gRPC client needs the newer API. -->
