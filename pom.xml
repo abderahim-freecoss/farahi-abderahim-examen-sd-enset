@@ -10,6 +10,7 @@
     <module>virement-service</module>
     <module>chat-bot-service</module>
     <module>discovery-service</module>
+    <module>config-service</module>
   </modules>
   <dependencyManagement><dependencies>
     <!-- Eureka brings an older Guava; Axon Server's gRPC client needs the newer API. -->
