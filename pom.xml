@@ -1,0 +1,17 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <parent><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-parent</artifactId><version>3.4.5</version></parent>
+  <groupId>ma.enset</groupId><artifactId>order-platform</artifactId><version>1.0.0-SNAPSHOT</version>
+  <packaging>pom</packaging>
+  <properties><java.version>17</java.version></properties>
+  <dependencyManagement><dependencies>
+    <!-- Eureka brings an older Guava; Axon Server's gRPC client needs the newer API. -->
+    <dependency>
+      <groupId>com.google.guava</groupId>
+      <artifactId>guava</artifactId>
+      <version>33.3.1-jre</version>
+    </dependency>
+    <dependency><groupId>org.springframework.cloud</groupId><artifactId>spring-cloud-dependencies</artifactId><version>2024.0.1</version><type>pom</type><scope>import</scope></dependency></dependencies></dependencyManagement>
+</project>
+
+
